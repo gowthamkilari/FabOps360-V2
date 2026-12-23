@@ -1,0 +1,38 @@
+name: FabOps verification
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  system:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: FabOps360_V2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify and unpack portfolio source
+        working-directory: .
+        run: |
+          echo 'e753fd23e7c8ac4718c8f8324ff5d95a0f2e919bb7969647b68e811b0d2b5f5c  FabOps360_V2.zip' | sha256sum -c -
+          unzip -q FabOps360_V2.zip
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - run: python -m compileall -q fabops scripts
+      - run: python -m unittest discover -v
+      - run: node --check fabops/web/app.js
+      - run: docker compose config --quiet
+        env:
+          EXTERNAL_KEY: ci-validation-not-a-deployment-key
+          INTERNAL_KEY: ci-validation-not-a-deployment-key
+          ACCOUNTS_JSON: '{}'
+          OPS_DB_PASSWORD: ci-config-check
+          TELEMETRY_DB_PASSWORD: ci-config-check
+          PORTFOLIO_DB_PASSWORD: ci-config-check
+          EDGE_DB_PASSWORD: ci-config-check
